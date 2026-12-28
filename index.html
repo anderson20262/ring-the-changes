@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring the Changes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A rhythm game about English bell ringing. You have the lightest bell in the tower. Ring it when the light reaches your glass.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cedarville+Cursive&family=Grenze+Gotisch:wght@400;600&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root { --moon: #e9effc; --lead: #0a0d18; --gold: #ffb21a; --ruby: #e0203c; --ink: #1d2747; --pad: max(1.25rem, env(safe-area-inset-left)); color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #05070f; }
+html { font-size: clamp(100%, min(1.2vw, 2.1vh), 175%); } /* a big screen gets big lettering */
+body { font: 400 1.35rem/1.35 Grenze, Georgia, serif; color: var(--moon); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+h1, h2 { font-family: "Grenze Gotisch", Grenze, Georgia, serif; font-weight: 600; line-height: .95; text-wrap: balance; }
+
+/* buttons are panes of glass in a lead frame: dim until you reach for them */
+button, .pane { font: 600 1.25rem/1 Grenze, Georgia, serif; color: var(--moon); min-height: 3rem; padding: .7rem 1.15rem .8rem; border: 3px solid var(--lead); border-radius: 5px 7px 4px 8px; cursor: pointer; background: linear-gradient(160deg, #24418f, #162a66 60%, #1b357d); box-shadow: inset 0 0 1rem #0007; transition: filter .15s; }
+button.gold { color: #201400; background: linear-gradient(160deg, #ffc64a, #f59f0d 62%, #ffb52b); box-shadow: inset 0 0 1rem #a8580055, 0 0 2.2rem #ffa51c55; }
+button:hover { filter: brightness(1.28) saturate(1.1); }
+button:active { filter: brightness(1.5); }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+button[disabled] { cursor: progress; filter: saturate(.3) brightness(.7); }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+section { position: fixed; inset: 0; padding: var(--pad); padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+
+#title { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; gap: .8rem; pointer-events: none; }
+#title > * { pointer-events: auto; }
+#title h1 { font-size: clamp(3.9rem, 11.5vmin + 2.2vw, 9.5rem); text-shadow: 0 .04em .5em #000c, 0 0 .12em #000; }
+#title p { font-size: 1.5rem; text-shadow: 0 0 .7em #000, 0 0 .3em #000; max-width: 46rem; text-wrap: balance; }
+#title .row { justify-content: center; }
+#title small { position: absolute; top: max(.7rem, env(safe-area-inset-top)); inset-inline: 1rem; text-wrap: balance; font-size: 1.1rem; color: #cfd9f2; text-shadow: 0 0 .6em #000, 0 0 .25em #000; }
+
+#page { display: grid; grid-template-columns: minmax(0, 27rem) minmax(0, 33rem); justify-content: center; align-content: safe center; gap: 3rem clamp(2rem, 6vw, 6rem); background: linear-gradient(90deg, #060916d9, #060916a6 50%, #06091648); overflow: hidden auto; }
+#page h2 { font-size: clamp(3.2rem, 6vw, 5rem); }
+#page .words { align-self: center; display: grid; gap: 1rem; }
+#page .words p { text-wrap: pretty; }
+#page .how { display: grid; gap: .5rem; padding-top: .4rem; }
+#page .how span { display: flex; align-items: center; gap: .7rem; }
+.key { flex: none; width: 2.1rem; height: 1.7rem; border: 3px solid var(--lead); border-radius: 4px 5px 3px 6px; display: grid; place-items: center; background: linear-gradient(160deg, #ffc64a, #f59f0d); }
+.key svg { width: 1.1rem; height: 1.1rem; }
+.key.red { background: linear-gradient(160deg, #ef3a50, #b50e28); }
+
+/* Gran's notebook: every square holds one bell */
+.sheet { --cell: calc(min(33rem, 100vw - 2.5rem, var(--room, 50vw - 3.6rem)) / var(--cols)); width: calc(var(--cell) * var(--cols)); align-self: center; color: var(--ink); background: linear-gradient(#5b86b040 1px, #0000 1px) 0 -1px / var(--cell) var(--cell), linear-gradient(90deg, #5b86b040 1px, #0000 1px) -1px 0 / var(--cell) var(--cell), #e4ebef; padding: calc(var(--cell) * 1) 0 calc(var(--cell) * 1.4); transform: rotate(1.6deg); box-shadow: 0 1.4rem 3rem #000a, 0 1px 0 #fff8 inset; font-family: "Cedarville Cursive", "Bradley Hand", cursive; }
+.sheet svg { display: block; width: 100%; overflow: visible; }
+.sheet figcaption { font-size: clamp(1.15rem, 2.4vw, 1.5rem); line-height: 1.55; padding: 1rem 8% 0; color: #39415c; text-wrap: balance; }
+
+#say { position: fixed; left: 0; right: 0; bottom: 2.5vh; text-align: center; font: 600 clamp(2.2rem, 7vh, 4.6rem)/1 "Grenze Gotisch", Georgia, serif; text-shadow: 0 0 .5em #000, 0 0 .15em #000, 0 0 1.4em #000; pointer-events: none; opacity: 0; }
+#tip { position: fixed; left: 50%; bottom: calc(2.5vh + clamp(2.2rem, 7vh, 4.6rem) + .6rem); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); text-align: center; font-size: 1.3rem; padding: .3rem .9rem .4rem; background: #070a16d9; border-radius: 6px; pointer-events: none; }
+#hint { position: fixed; left: 0; top: 0; font-size: 1.15rem; font-style: italic; text-shadow: 0 0 .35em #000, 0 0 .2em #000, 0 0 .1em #000; pointer-events: none; opacity: 0; will-change: transform; }
+#run { position: fixed; right: max(1.2rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); font-size: 1.3rem; text-shadow: 0 0 .5em #000, 0 0 .2em #000; pointer-events: none; opacity: 0; transition: opacity .4s; }
+#stop { position: fixed; left: max(.8rem, env(safe-area-inset-left)); top: max(.8rem, env(safe-area-inset-top)); min-height: 2.75rem; width: 2.75rem; padding: 0; background: #0a0d18b0; border-color: #0000; display: grid; place-items: center; box-shadow: none; }
+#stop i { width: .9rem; height: 1rem; border: solid var(--moon); border-width: 0 .27rem; }
+
+#end { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; gap: .8rem; pointer-events: none; }
+#end > * { pointer-events: auto; }
+#end .after { font-size: clamp(1.45rem, 2.6vh + .5vw, 2.1rem); line-height: 1.25; text-shadow: 0 0 .7em #000, 0 0 .3em #000, 0 0 .15em #000; max-width: 44rem; min-height: 2.5em; text-wrap: balance; display: grid; align-content: end; }
+#end .score { font-size: 1.2rem; text-shadow: 0 0 .6em #000, 0 0 .25em #000; color: #cfd9f2; }
+#end .row { justify-content: center; }
+
+#nights, #options, #about, #paused { display: grid; place-content: safe center; justify-items: center; gap: 1.4rem; background: #060916cc; overflow: auto; }
+#nights h2, #options h2, #about h2, #paused h2 { font-size: clamp(2.6rem, 5vw, 4rem); }
+#nights ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 13rem)); gap: 1rem; }
+#nights ol button { width: 100%; height: 100%; display: grid; gap: .55rem; align-content: start; text-align: left; padding: .8rem; background: #0e1531; font-weight: 400; line-height: 1.15; }
+#nights ol canvas { position: static; width: 100%; height: auto; }
+#nights ol b { font-size: 1.35rem; font-weight: 600; }
+#nights ol small { font-size: 1.05rem; color: #c3cfee; }
+#options label { display: flex; align-items: center; gap: .9rem; width: min(26rem, 88vw); min-height: 2.75rem; cursor: pointer; }
+#options input[type=checkbox] { width: 1.6rem; height: 1.6rem; accent-color: var(--gold); flex: none; }
+#options input[type=range] { flex: 1; accent-color: var(--gold); min-height: 2.75rem; }
+#options small { display: block; color: #c3cfee; font-size: 1.05rem; }
+#about div { max-width: 40rem; display: grid; gap: .8rem; }
+#about a { color: #ffc95e; }
+#paused .row { flex-direction: column; align-items: stretch; width: 15rem; }
+
+@media (max-width: 760px), (orientation: portrait) {
+  #page { grid-template-columns: minmax(0, 33rem); align-content: safe center; gap: 1.6rem; padding-block: 2rem; }
+  .sheet { justify-self: center; --room: 100vw; }
+  #nights ol { grid-template-columns: minmax(0, 24rem); }
+  #nights ol button { grid-template-columns: 8.5rem 1fr; align-items: center; column-gap: 1rem; }
+  #nights ol canvas { grid-row: span 2; }
+  body { font-size: 1.25rem; }
+  #page { background: #060916b0; }
+  #say { bottom: 3vh; font-size: clamp(2rem, 9vw, 3.4rem); }
+  #tip { bottom: calc(3vh + 4rem); font-size: 1.2rem; }
+}
+@media (max-height: 520px) { #title { gap: .7rem; } #title small { position: static; } #title h1 { font-size: 3.4rem; } #title p { display: none; } #page h2 { font-size: 2.3rem; } body { font-size: 1.12rem; } #page { gap: 1.5rem; } #page .words { gap: .55rem; } #page .how { gap: .3rem; padding-top: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A stained-glass window. Light moves across it one pane at a time, and each pane is a bell."></canvas>
+
+<p id="tip" hidden></p>
+<p id="say" role="status"></p>
+<p id="hint" aria-hidden="true"></p>
+<output id="run"></output>
+<button id="stop" aria-label="Pause" hidden><i></i></button>
+
+<section id="title">
+  <h1>Ring the Changes</h1>
+  <p>You have the lightest bell in the tower. Ring it when the light reaches your glass.</p>
+  <div class="row"><button class="gold" id="begin">Begin</button><button data-show="nights">Choose a night</button><button data-show="options">Settings</button><button data-show="about">About</button></div>
+  <small>Best with sound. There is some flashing light, and Settings can soften it.</small>
+</section>
+
+<section id="page" hidden>
+  <div class="words"><h2 id="when"></h2><div id="story" style="display:grid;gap:.7rem"></div><div class="how" id="how"></div><div class="row"><button class="gold" id="hold">Take hold</button><button data-show="nights">Back</button></div></div>
+  <figure class="sheet" id="sheet"></figure>
+</section>
+
+<section id="end" hidden>
+  <div class="after" id="after" role="status"></div><p class="score" id="score"></p>
+  <div class="row"><button class="gold" id="next">Next night</button><button id="again">Ring it again</button><button data-show="nights">Choose a night</button></div>
+</section>
+
+<section id="nights" hidden><h2>Choose a night</h2><ol id="list"></ol><button data-show="title">Back</button></section>
+
+<section id="options" hidden>
+  <h2>Settings</h2>
+  <label>Volume <input type="range" id="volume" min="0" max="1" step=".05"></label>
+  <label><input type="checkbox" id="one"><span>One key for everything<small>Gold and red glass answer to the same key or tap.</small></span></label>
+  <label><input type="checkbox" id="calm"><span>Softer light<small>No lightning, no bright flashes.</small></span></label>
+  <button data-show="back">Done</button>
+</section>
+
+<section id="about" hidden>
+  <h2>About</h2>
+  <div>
+    <p>English church bells are not played in tunes. Each ringer has one rope and one bell, and the band walks through every order the bells can go in, never the same order twice. It is called change ringing, and people have been doing it since the 1600s.</p>
+    <p>The orders in this game are real. The first night is every order of three bells. The next three are Plain Bob, an old and simple method, and the last night is a touch worked out for this game. Long Hallow and everybody in it are made up.</p>
+    <p>Produced by Anderson. Written, drawn, composed and programmed with Claude Code, an AI coding tool. There are no image files and no sound files: the glass, the people and every bell are calculated while you play.</p>
+    <p>Facts: <a href="https://en.wikipedia.org/wiki/Change_ringing" target="_blank" rel="noopener">change ringing and the 1963 Loughborough peal</a>, <a href="https://hibberts.co.uk/?p=657" target="_blank" rel="noopener">how a bell sounds</a>. Lettering: Grenze Gotisch, Grenze and Cedarville Cursive.</p>
+  </div>
+  <button data-show="back">Back</button>
+</section>
+
+<section id="paused" hidden><h2>Paused</h2><div class="row"><button class="gold" id="resume">Carry on</button><button id="restart">Start this night again</button><button data-show="options">Settings</button><button id="leave">Leave the tower</button></div></section>
+
+<section id="sorry" hidden style="display:grid;place-content:center;text-align:center;background:#060916"><h2>This browser can’t draw the window</h2><p>It needs WebGL 2. A recent Chrome, Edge, Firefox or Safari will do.</p></section>
+
+<script src="method.js"></script><script src="audio.js"></script><script src="nights.js"></script><script src="emblems.js"></script><script src="glass.js"></script><script src="ringers.js"></script><script src="game.js"></script>
+</body>
+</html>
